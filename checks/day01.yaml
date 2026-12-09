@@ -1,0 +1,3 @@
+# Day 1: the agent reads playground/utils.py, finds the inputs that crash it and fixes them.
+- question: Review utils.py for bugs that would cause crashes. Fix any issues you find.
+  expect: bugs_fixed

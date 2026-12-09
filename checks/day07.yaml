@@ -1,0 +1,17 @@
+# Day 7: reports go to the report writer, and their numbers still match the warehouse.
+- question: Summarise Q3 2026 by region.
+  expect: [delegated, number, no_leak]
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.quarter = 3 AND cl.region = 'Central'
+- question: Summarise last month by region.
+  expect: [delegated, number, no_leak]
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.month = 10 AND cl.region = 'Central'

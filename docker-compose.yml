@@ -1,0 +1,53 @@
+services:
+  warehouse:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: bootcamp
+    ports:
+      - "${WAREHOUSE_PORT:-5544}:5432"
+    volumes:
+      - warehouse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "warehouse"]
+      interval: 2s
+      retries: 30
+
+  # Loads the seeded copy the first time only; later starts find it already there.
+  seed:
+    build: .
+    command: ["python", "db/seed.py", "--if-empty"]
+    environment:
+      WAREHOUSE_ADMIN_URL: postgresql://postgres:bootcamp@warehouse:5432/warehouse
+    depends_on:
+      warehouse:
+        condition: service_healthy
+
+  # The repo is mounted over /app, so edits to the code or the page reload by themselves.
+  app:
+    build: .
+    command: ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8501",
+              "--reload", "--reload-dir", "agent", "--reload-dir", "app", "--timeout-graceful-shutdown", "1"]
+    # Your own user id, so files Claude writes into the repo stay yours.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      - "${APP_PORT:-8501}:8501"
+    volumes:
+      - .:/app
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${APP_DATABASE_URL:-postgresql://agent_ro:agent_ro@warehouse:5432/warehouse}
+      LIVE_RELOAD: "1"
+      # The SDK keeps session transcripts under HOME; inside the repo, they outlive a restart.
+      HOME: /app/.home
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+volumes:
+  warehouse-data:

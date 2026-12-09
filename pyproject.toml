@@ -1,0 +1,20 @@
+[project]
+name = "ycotek-retail-agent"
+version = "0.1.0"
+description = "Starter for the Ycotek bootcamp AI module: a chat that answers questions about the retail warehouse."
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk",
+    "fastapi>=0.162.0",
+    "psycopg[binary]>=3.3.7",
+    "pydantic>=2",
+    "python-dotenv",
+    "pyyaml",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false

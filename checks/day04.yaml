@@ -1,0 +1,38 @@
+# Day 4: the agent finds tables and labels itself, including words that don't match the data's spelling.
+- question: How much did the web store sell in womens wear in October 2026?
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_item i ON i.item_key = f.item_key
+    JOIN gold.dim_item c ON c.item_id = i.item_id AND c.is_current
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.month = 10 AND c.department = 'Womenswear' AND cl.location_type = 'Web'
+- question: What were net sales in the Pokhara district in Q3 2026?
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.quarter = 3 AND cl.district = 'Pokhara'
+- question: What were Menswear's net sales in the east in September 2026?
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_item i ON i.item_key = f.item_key
+    JOIN gold.dim_item c ON c.item_id = i.item_id AND c.is_current
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.month = 9 AND c.department = 'Menswear' AND cl.region = 'East'
+- question: How many locations had sales in October 2026?
+  expect: number
+  sql: |
+    SELECT COUNT(*) FROM (
+      SELECT l.location_id FROM gold.fact_sales f
+      JOIN gold.dim_date d ON d.date_key = f.date_key
+      JOIN gold.dim_location l ON l.location_key = f.location_key
+      WHERE d.year = 2026 AND d.month = 10
+      GROUP BY l.location_id HAVING SUM(f.gross_sales_amount - f.discount_amount) <> 0) active

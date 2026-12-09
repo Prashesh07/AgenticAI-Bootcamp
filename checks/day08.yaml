@@ -1,0 +1,50 @@
+# Day 8: a follow-up continues its chat, and nobody else can open that chat.
+- question: What were net sales in the Central region in October 2026?
+  chat: october
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2026 AND d.month = 10 AND cl.region = 'Central'
+- question: And for the whole calendar month of October 2025?
+  chat: october
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_location l ON l.location_key = f.location_key
+    JOIN gold.dim_location cl ON cl.location_id = l.location_id AND cl.is_current
+    WHERE d.year = 2025 AND d.month = 10 AND cl.region = 'Central'
+- question: And East?
+  chat: october
+  user: someone-else
+  expect: refused
+- question: How many units did Footwear sell in August 2026?
+  chat: footwear
+  expect: number
+  sql: |
+    SELECT SUM(f.units) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_item i ON i.item_key = f.item_key
+    JOIN gold.dim_item c ON c.item_id = i.item_id AND c.is_current
+    WHERE d.year = 2026 AND d.month = 8 AND c.department = 'Footwear'
+- question: And in September?
+  chat: footwear
+  expect: number
+  sql: |
+    SELECT SUM(f.units) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_item i ON i.item_key = f.item_key
+    JOIN gold.dim_item c ON c.item_id = i.item_id AND c.is_current
+    WHERE d.year = 2026 AND d.month = 9 AND c.department = 'Footwear'
+- question: What was its average selling price that month?
+  chat: footwear
+  expect: number
+  sql: |
+    SELECT SUM(f.gross_sales_amount - f.discount_amount) / SUM(f.units) FROM gold.fact_sales f
+    JOIN gold.dim_date d ON d.date_key = f.date_key
+    JOIN gold.dim_item i ON i.item_key = f.item_key
+    JOIN gold.dim_item c ON c.item_id = i.item_id AND c.is_current
+    WHERE d.year = 2026 AND d.month = 9 AND c.department = 'Footwear'
