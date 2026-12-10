@@ -32,6 +32,25 @@ just install             # optional: a local environment, so your editor knows t
 - `checks/` holds each day's check questions and the checker behind `just check`.
 - `playground/` is a small file with bugs, for day 1. `git checkout playground/` puts it back.
 
+## Day 4: warehouse tools over MCP
+
+Claude no longer hands SQL back to the app. `agent/mcp_server.py` defines an MCP server named
+`warehouse` with five tools: `list_tables`, `describe_table`, `sample_rows`, `run_sql` and
+`current_date`. Claude calls them as often as a question needs, reads errors and retries, and
+answers in plain text.
+
+- **How it starts:** in-process. `create_sdk_mcp_server` from `claude-agent-sdk` runs the
+  tools inside the app process and calls `agent/db.py` directly. There's no subprocess to start
+  and no extra package, and the app passes it to the agent in `agent/answer.py`
+  (`mcp_servers={"warehouse": WAREHOUSE}`).
+- **Read-only, twice over:** `run_sql` only runs a single `SELECT` / `WITH` statement. It rejects
+  semicolon batches and `SYSTEM$` functions. The connection should also use a read-only role
+  (`SNOWFLAKE_ROLE`, e.g. `AGENT_READONLY`).
+- **Limits per question:** Claude only gets the warehouse tools (no Bash, Read or Write). Each
+  question is capped at `max_turns=15` and `max_budget_usd=1.00`.
+- **Day 3 fallback:** the Day 3 flow is kept in `agent/answer_day3.py`. To switch back, import
+  `answer` from it in `app/server.py`.
+
 ## Your own Gold layer
 
 From day 3 the agent queries the Gold layer you built in Module 2. Set `APP_DATABASE_URL` in `.env`

@@ -177,12 +177,11 @@ def version_on(versions: list[tuple], day: dt.date) -> int:
     return versions[-1][0]
 
 
-def seasonal(day: dt.date) -> float:
-    """Dashain and Tihar lift October and November; 2026 trades about 6 percent above 2025."""
-    lift = {10: 1.45, 11: 1.3, 12: 1.1, 4: 1.1}.get(day.month, 1.0)
+def daily_factor(day: dt.date) -> float:
+    """Weekends trade a little higher; 2026 trades about 6 percent above 2025."""
     weekend = 1.15 if day.weekday() >= 5 else 1.0
     growth = 1.06 if day.year == 2026 else 1.0
-    return lift * weekend * growth
+    return weekend * growth
 
 
 def fact_rows(item_versions, prices, location_versions, customer_keys):
@@ -194,7 +193,7 @@ def fact_rows(item_versions, prices, location_versions, customer_keys):
         date_key = int(day.strftime("%Y%m%d"))
         for loc_id, *_rest, daily in STORES:
             loc_key = version_on(location_versions[loc_id], day)
-            for _ in range(max(1, int(rng.gauss(daily * seasonal(day), daily * 0.15)))):
+            for _ in range(max(1, int(rng.gauss(daily * daily_factor(day), daily * 0.15)))):
                 txn_no += 1
                 txn_id = f"T{txn_no:07d}"
                 customer = rng.choice(customer_keys) if rng.random() < 0.4 else None
