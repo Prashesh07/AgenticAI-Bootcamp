@@ -58,7 +58,25 @@ Two options existed:
   Python functions inside the app.
 
 I chose **in-process**: it is already in the installed SDK (0.2.177), needs no extra package or
-subprocess, and the tools can call `agent/db.py` directly, so the Snowflake connection logic is not
+subprocess, and the tools can call `a
+@tool(
+    "run_sql",
+    "Run ONE read-only Snowflake query (SELECT or WITH … SELECT, no semicolon-separated batches) and "
+    f"return its rows as JSON, at most {db.MAX_ROWS}; aggregate in SQL rather than fetching raw rows. "
+    "Use full table names, e.g. RETAIL_MEDALLION.POWERBI.FACT_SALES. On failure it returns the "
+    "Snowflake error: read it, fix the query and call again.",
+    {"sql": str},
+)
+async def run_sql(args: dict) -> dict:
+    sql = args.get("sql", "")
+    if problem := check_sql(sql):
+        return _text(f"Rejected, nothing was run: {problem}", error=True)
+    rows, error = await _query(sql.strip().rstrip(";"))
+    if rows is None:
+        return _text(error, error=True)
+    note = f"\n(Only the first {db.MAX_ROWS} rows are shown; there may be more.)" if len(rows) >= db.MAX_ROWS else ""
+    return _text(f"{len(rows)} rows\n{json.dumps(rows, default=str)}{note}")
+gent/db.py` directly, so the Snowflake connection logic is not
 duplicated.
 
 ### The tools
