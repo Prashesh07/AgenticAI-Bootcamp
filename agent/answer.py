@@ -9,9 +9,11 @@ from pathlib import Path
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, ToolResultBlock, UserMessage, query
 
-from agent.mcp_server import SERVER_NAME, TOOL_NAMES, WAREHOUSE
+from agent.charts import pick_chart
+from agent.guardrails import check_question, log_decision
+from agent.mcp_server import SERVER_NAME, TOOL_NAMES, WAREHOUSE, current_date
 from agent.prompts import SYSTEM_PROMPT
-from app.contract import Answer, Usage
+from app.contract import Answer, Step, Usage
 from app.steps import record_steps
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +35,24 @@ STOPPED = {
 async def answer(question: str, chat_id: str, user: str) -> AsyncIterator[Answer]:
     """Yield the answer as it grows; the UI redraws on every yield."""
     turn = Answer()
+
+    # Guardrail, enforced in code: a refused question never reaches the agent or the warehouse.
+    step = Step(tool="check question", input=_one_line(question), by="app")
+    turn.steps.append(step)
+    yield turn
+    refused, cost = await check_question(question)
+    log_decision("question", question, refused)
+    turn.usage = Usage(cost_usd=cost)
+    step.done(f"refused: {refused}" if refused else "allowed", ok=not refused)
+    if refused:
+        turn.blocked = refused
+        turn.text = (
+            "Sorry, I can't help with that. I answer questions about the store's sales, stock, stores and "
+            "items, for example \"What were net sales last month?\""
+        )
+        yield turn
+        return
+
     options = ClaudeAgentOptions(
         cwd=str(ROOT),
         system_prompt=SYSTEM_PROMPT,
@@ -51,6 +71,7 @@ async def answer(question: str, chat_id: str, user: str) -> AsyncIterator[Answer
         if isinstance(message, ResultMessage):
             SESSIONS[chat_id] = message.session_id
             _add_usage(turn, message)
+            turn.chart = await _chart(turn)
             if message.is_error:
                 stopped = STOPPED.get(message.subtype, f"Claude stopped with an error: {message.subtype}")
                 turn.text = f"{message.result}\n\n{stopped}" if message.result else stopped
@@ -78,6 +99,33 @@ def _record_query(turn: Answer, message: object) -> None:
         except (IndexError, ValueError):
             continue
         turn.sql = step.full_input.get("sql", "")
+
+
+async def _chart(turn: Answer):
+    """Pick a chart for the rows; a line chart needs the latest sales day to mark a partial last month."""
+    latest = _latest_sales_date(turn)
+    chart = pick_chart(turn.rows, latest)
+    if chart and chart.type == "line" and latest is None:
+        # Claude didn't ask for the date this time; fetch it with the same tool (one small query).
+        result = await current_date.handler({})
+        if not result["is_error"]:
+            chart = pick_chart(turn.rows, json.loads(result["content"][0]["text"]).get("latest_sales_date"))
+    return chart
+
+
+def _latest_sales_date(turn: Answer) -> str | None:
+    """The latest loaded sales day, if Claude called current_date (used to mark a partial last month)."""
+    for step in turn.steps:
+        if step.tool == "current_date" and step.ok:
+            try:
+                return json.loads(step.full_output).get("latest_sales_date")
+            except (ValueError, AttributeError):
+                return None
+    return None
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())[:90]
 
 
 def _add_usage(turn: Answer, message: ResultMessage) -> None:
