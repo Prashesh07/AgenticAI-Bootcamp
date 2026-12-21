@@ -92,3 +92,8 @@ desktop.ini
 # ==============================
 .claude/settings.local.json
 .decisions.jsonl
+
+# ==============================
+# Personal notes
+# ==============================
+READMEs/
